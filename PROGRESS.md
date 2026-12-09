@@ -13,8 +13,8 @@
 
 | ID | Milestone | Branch | Status | Notes |
 |---|---|---|---|---|
-| C1 | Setup and DICOM loading (Core) | `c1-setup-dicom` | in progress | |
-| C2 | Window/level engine (Core) | `c2-window-level` | not started | |
+| C1 | Setup and DICOM loading (Core) | `c1-setup-dicom` | done | 5 NUnit tests passing (u16, s16, slope/intercept, MONOCHROME1, defaults, error) |
+| C2 | Window/level engine (Core) | `c2-window-level` | in progress | |
 | C3 | WPF viewer shell (WriteableBitmap) | `c3-wpf-viewer` | not started | |
 | C4 | Zoom and pan | `c4-zoom-pan` | not started | |
 | C5 | Window/level controls | `c5-window-level-ui` | not started | |
