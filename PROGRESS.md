@@ -18,8 +18,8 @@
 | C3 | WPF viewer shell (WriteableBitmap) | `c3-wpf-viewer` | done | 15 total NUnit tests passing (in-place WriteableBitmap + metadata + error popup) |
 | C4 | Zoom and pan | `c4-zoom-pan` | done | 19 total NUnit tests passing (cursor zoom, 10%-3200% clamp, Fit/100%) |
 | C5 | Window/level controls | `c5-window-level-ui` | done | 20 total NUnit tests passing (right-drag W/L, presets, invert, reset) |
-| C6 | Annotation tools (Canvas + MVVM) | `c6-annotations` | in progress | |
-| C7 | Distance measurement in mm | `c7-measurement` | not started | |
+| C6 | Annotation tools (Canvas + MVVM) | `c6-annotations` | done | 22 total NUnit tests passing (5 types, RDP freehand, select/move/delete) |
+| C7 | Distance measurement in mm | `c7-measurement` | in progress | |
 | C8 | Export (PNG + JSON) and reload | `c8-export-reload` | not started | |
 | C9 | Tests and coverage (Coverlet + ReportGenerator) | `c9-coverage` | not started | |
 | C10 + Part 5 | Docs, self-review, CI, HOW-IT-WORKS, RESUME-CHECK | `c10-docs-review` | not started | |

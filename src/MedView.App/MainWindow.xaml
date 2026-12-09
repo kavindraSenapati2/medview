@@ -1,9 +1,20 @@
 ﻿<Window x:Class="MedView.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ann="clr-namespace:MedView.Core.Annotations;assembly=MedView.Core"
+        xmlns:converters="clr-namespace:MedView.App.Converters"
         Title="MedView — DICOM Viewer &amp; Annotation Tool (Learning project, not for diagnosis)"
-        Height="820" Width="1320" MinWidth="980" MinHeight="640"
+        Height="840" Width="1360" MinWidth="1020" MinHeight="660"
         Background="#111827" Foreground="#F9FAFB">
+    <Window.Resources>
+        <converters:Point2DListToPointCollectionConverter x:Key="PointsConverter"/>
+        <converters:SelectionToBrushConverter x:Key="SelectionBrush"/>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="Delete" Command="{Binding DeleteSelectedAnnotationCommand}"/>
+    </Window.InputBindings>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -18,31 +29,37 @@
                            Foreground="#FBBF24" FontStyle="Italic" VerticalAlignment="Center"/>
                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Open DICOM..." Command="{Binding OpenFileCommand}"
-                            Padding="14,5" FontWeight="SemiBold" Margin="0,0,12,0"/>
-                    <ToggleButton Content="Pan" IsChecked="{Binding IsPanToolActive}"
-                                  Padding="10,5" Margin="0,0,6,0" IsEnabled="{Binding HasImage}"/>
-                    <Button Content="Fit" Command="{Binding FitToWindowCommand}"
-                            Padding="10,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
-                    <Button Content="100%" Command="{Binding Zoom100Command}"
-                            Padding="10,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
-                    <Button Content="Reset View" Command="{Binding ResetViewCommand}"
-                            Padding="10,5" Margin="0,0,12,0" IsEnabled="{Binding HasImage}"/>
+                            Padding="12,5" FontWeight="SemiBold" Margin="0,0,10,0"/>
+
+                    <ToggleButton Content="Pan" IsChecked="{Binding IsPanToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Select" IsChecked="{Binding IsSelectToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Rect" IsChecked="{Binding IsRectangleToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Ellipse" IsChecked="{Binding IsEllipseToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Freehand" IsChecked="{Binding IsFreehandToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Distance" IsChecked="{Binding IsLineToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <ToggleButton Content="Text" IsChecked="{Binding IsTextToolActive}" Padding="9,5" Margin="0,0,8,0" IsEnabled="{Binding HasImage}"/>
+                    <Button Content="Delete" Command="{Binding DeleteSelectedAnnotationCommand}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <Button Content="Clear" Command="{Binding ClearAnnotationsCommand}" Padding="9,5" Margin="0,0,10,0" IsEnabled="{Binding HasImage}"/>
+
+                    <Button Content="Fit" Command="{Binding FitToWindowCommand}" Padding="8,5" Margin="0,0,3,0" IsEnabled="{Binding HasImage}"/>
+                    <Button Content="100%" Command="{Binding Zoom100Command}" Padding="8,5" Margin="0,0,3,0" IsEnabled="{Binding HasImage}"/>
+                    <Button Content="Reset" Command="{Binding ResetViewCommand}" Padding="8,5" Margin="0,0,10,0" IsEnabled="{Binding HasImage}"/>
                     <TextBlock Text="{Binding ZoomPercentText}" VerticalAlignment="Center"
-                               Foreground="#34D399" FontWeight="Bold" Margin="0,0,14,0"/>
+                               Foreground="#34D399" FontWeight="Bold" Margin="0,0,12,0"/>
                     <TextBlock Text="{Binding SourceFileName}" VerticalAlignment="Center"
                                Foreground="#93C5FD" FontWeight="SemiBold"/>
                 </WrapPanel>
             </DockPanel>
         </Border>
 
-        <!-- Image Viewport + Metadata Sidebar -->
+        <!-- Image Viewport + Metadata/WL Sidebar -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="310"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Viewport sharing a single TransformGroup across Image and Annotation Canvas -->
+            <!-- Viewport sharing one TransformGroup across Image and bound Annotation Canvas -->
             <Border x:Name="ViewportSurface" Grid.Column="0" Background="#090D16" ClipToBounds="True"
                     SizeChanged="ViewportSurface_SizeChanged"
                     MouseWheel="ViewportSurface_MouseWheel"
@@ -57,15 +74,69 @@
                                 <TranslateTransform X="{Binding PanX}" Y="{Binding PanY}"/>
                             </TransformGroup>
                         </Grid.RenderTransform>
+
                         <Image Source="{Binding DisplayBitmap}"
                                Stretch="None"
                                RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-                        <Canvas IsHitTestVisible="False"/>
+
+                        <ItemsControl ItemsSource="{Binding Annotations}"
+                                      Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas Background="Transparent"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.Resources>
+                                <DataTemplate DataType="{x:Type ann:RectangleAnnotation}">
+                                    <Canvas>
+                                        <Rectangle Canvas.Left="{Binding X}" Canvas.Top="{Binding Y}"
+                                                   Width="{Binding Width}" Height="{Binding Height}"
+                                                   Stroke="{Binding IsSelected, Converter={StaticResource SelectionBrush}}"
+                                                   StrokeThickness="2" Fill="#2238BDF8"/>
+                                    </Canvas>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type ann:EllipseAnnotation}">
+                                    <Canvas>
+                                        <Ellipse Canvas.Left="{Binding X}" Canvas.Top="{Binding Y}"
+                                                 Width="{Binding Width}" Height="{Binding Height}"
+                                                 Stroke="{Binding IsSelected, Converter={StaticResource SelectionBrush}}"
+                                                 StrokeThickness="2" Fill="#2238BDF8"/>
+                                    </Canvas>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type ann:FreehandAnnotation}">
+                                    <Polyline Points="{Binding Points, Converter={StaticResource PointsConverter}}"
+                                              Stroke="{Binding IsSelected, Converter={StaticResource SelectionBrush}}"
+                                              StrokeThickness="2"/>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type ann:LineMeasurement}">
+                                    <Canvas>
+                                        <Line X1="{Binding Start.X}" Y1="{Binding Start.Y}"
+                                              X2="{Binding End.X}" Y2="{Binding End.Y}"
+                                              Stroke="{Binding IsSelected, Converter={StaticResource SelectionBrush}}"
+                                              StrokeThickness="2"/>
+                                        <Border Canvas.Left="{Binding MidpointX}" Canvas.Top="{Binding MidpointY}"
+                                                Background="#CC111827" CornerRadius="3" Padding="4,1">
+                                            <TextBlock Text="{Binding Label}" Foreground="#FEF08A"
+                                                       FontWeight="Bold" FontSize="12"/>
+                                        </Border>
+                                    </Canvas>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type ann:TextAnnotation}">
+                                    <Canvas>
+                                        <Border Canvas.Left="{Binding Position.X}" Canvas.Top="{Binding Position.Y}"
+                                                Background="#CC111827" BorderBrush="{Binding IsSelected, Converter={StaticResource SelectionBrush}}"
+                                                BorderThickness="1" CornerRadius="3" Padding="5,2">
+                                            <TextBlock Text="{Binding Text}" Foreground="#F9FAFB" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </Canvas>
+                                </DataTemplate>
+                            </ItemsControl.Resources>
+                        </ItemsControl>
                     </Grid>
                 </Canvas>
             </Border>
 
-            <!-- Metadata Panel -->
+            <!-- Metadata & Window/Level Sidebar -->
             <Border Grid.Column="1" Background="#1F2937" Padding="12" BorderBrush="#374151" BorderThickness="1,0,0,0">
                 <StackPanel>
                     <TextBlock Text="DICOM Metadata" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
