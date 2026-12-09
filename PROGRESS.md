@@ -16,8 +16,8 @@
 | C1 | Setup and DICOM loading (Core) | `c1-setup-dicom` | done | 5 NUnit tests passing (u16, s16, slope/intercept, MONOCHROME1, defaults, error) |
 | C2 | Window/level engine (Core) | `c2-window-level` | done | 13 total NUnit tests passing (PS3.3 linear W/L, edges, invert, presets) |
 | C3 | WPF viewer shell (WriteableBitmap) | `c3-wpf-viewer` | done | 15 total NUnit tests passing (in-place WriteableBitmap + metadata + error popup) |
-| C4 | Zoom and pan | `c4-zoom-pan` | in progress | |
-| C5 | Window/level controls | `c5-window-level-ui` | not started | |
+| C4 | Zoom and pan | `c4-zoom-pan` | done | 19 total NUnit tests passing (cursor zoom, 10%-3200% clamp, Fit/100%) |
+| C5 | Window/level controls | `c5-window-level-ui` | in progress | |
 | C6 | Annotation tools (Canvas + MVVM) | `c6-annotations` | not started | |
 | C7 | Distance measurement in mm | `c7-measurement` | not started | |
 | C8 | Export (PNG + JSON) and reload | `c8-export-reload` | not started | |
