@@ -29,7 +29,11 @@
                            Foreground="#FBBF24" FontStyle="Italic" VerticalAlignment="Center"/>
                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Open DICOM..." Command="{Binding OpenFileCommand}"
-                            Padding="12,5" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                            Padding="12,5" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                    <Button Content="Export..." Command="{Binding ExportCommand}"
+                            Padding="10,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
+                    <Button Content="Load JSON..." Command="{Binding LoadAnnotationsCommand}"
+                            Padding="10,5" Margin="0,0,10,0" IsEnabled="{Binding HasImage}"/>
 
                     <ToggleButton Content="Pan" IsChecked="{Binding IsPanToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>
                     <ToggleButton Content="Select" IsChecked="{Binding IsSelectToolActive}" Padding="9,5" Margin="0,0,4,0" IsEnabled="{Binding HasImage}"/>

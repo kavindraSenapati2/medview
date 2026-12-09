@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,6 +10,7 @@ using MedView.Core.Annotations;
 using MedView.Core.Dicom;
 using MedView.Core.Geometry;
 using MedView.Core.Imaging;
+using MedView.Core.Serialization;
 
 namespace MedView.App.ViewModels;
 
@@ -27,6 +29,7 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IDicomFileService _dicomService;
     private readonly IDialogService _dialogs;
+    private readonly IImageExporter _imageExporter;
     private readonly ViewportTransform _transform = new();
 
     private DicomImageData? _imageData;
@@ -132,10 +135,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     public byte[] CurrentPixelBuffer => _pixelBuffer;
 
-    public MainViewModel(IDicomFileService? dicomService = null, IDialogService? dialogs = null)
+    public MainViewModel(
+        IDicomFileService? dicomService = null,
+        IDialogService? dialogs = null,
+        IImageExporter? imageExporter = null)
     {
         _dicomService = dicomService ?? new DefaultDicomFileService();
         _dialogs = dialogs ?? new WpfDialogService();
+        _imageExporter = imageExporter ?? new PngAnnotationExporter();
     }
 
     [RelayCommand]
@@ -275,6 +282,104 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Annotations.Clear();
         SelectAnnotation(null);
+    }
+
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        if (_imageData is null)
+            return;
+
+        string defaultPng = $"{Path.GetFileNameWithoutExtension(_imageData.SourceFileName)}_annotated.png";
+        string? pngPath = _dialogs.PickSaveFile("Export Annotated PNG & JSON", "PNG Image (*.png)|*.png", defaultPng);
+        if (string.IsNullOrWhiteSpace(pngPath))
+            return;
+
+        await ExportToPathAsync(pngPath);
+    }
+
+    public async Task<bool> ExportToPathAsync(string pngPath)
+    {
+        if (_imageData is null)
+            return false;
+
+        string normalizedPng = Path.ChangeExtension(pngPath, ".png");
+        string jsonPath = Path.ChangeExtension(normalizedPng, ".json");
+
+        try
+        {
+            _imageExporter.ExportAnnotatedPng(
+                normalizedPng,
+                _pixelBuffer,
+                _imageData.Columns,
+                _imageData.Rows,
+                Annotations.ToArray());
+
+            var doc = new AnnotationSidecarDocument
+            {
+                SourceFileName = _imageData.SourceFileName,
+                Modality = _imageData.Modality,
+                WindowCenter = WindowCenter,
+                WindowWidth = Math.Max(1.0, WindowWidth),
+                Invert = InvertDisplay,
+                RowSpacingMm = _imageData.RowSpacingMm,
+                ColumnSpacingMm = _imageData.ColumnSpacingMm,
+                Annotations = Annotations.ToList(),
+                SavedAtUtc = DateTimeOffset.UtcNow,
+            };
+            await AnnotationSidecarStore.SaveAsync(jsonPath, doc);
+
+            StatusText = $"Exported {Path.GetFileName(normalizedPng)} + {Path.GetFileName(jsonPath)} — {DisclaimerText}";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowWarning("Export Failed", ex.Message);
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadAnnotationsAsync()
+    {
+        if (_imageData is null)
+            return;
+
+        string? jsonPath = _dialogs.PickOpenFile("Load Saved Annotations", "JSON Files (*.json)|*.json");
+        if (!string.IsNullOrWhiteSpace(jsonPath))
+            await LoadAnnotationsFromPathAsync(jsonPath);
+    }
+
+    public async Task<bool> LoadAnnotationsFromPathAsync(string jsonPath)
+    {
+        if (_imageData is null)
+            return false;
+
+        try
+        {
+            AnnotationSidecarDocument doc = await AnnotationSidecarStore.LoadAsync(jsonPath);
+
+            _suppressRender = true;
+            WindowCenter = doc.WindowCenter;
+            WindowWidth = Math.Max(1.0, doc.WindowWidth);
+            InvertDisplay = doc.Invert;
+            SelectedPreset = null;
+            _suppressRender = false;
+            RenderPixelsInPlace();
+
+            Annotations.Clear();
+            SelectAnnotation(null);
+            foreach (AnnotationBase ann in doc.Annotations)
+                Annotations.Add(ann);
+
+            StatusText = $"Loaded {Annotations.Count} annotation(s) from {Path.GetFileName(jsonPath)}";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowWarning("Load Annotations Failed", ex.Message);
+            return false;
+        }
     }
 
     public void HandleMouseWheel(Point2D screenPos, int wheelDelta)

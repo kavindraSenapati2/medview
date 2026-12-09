@@ -20,8 +20,8 @@
 | C5 | Window/level controls | `c5-window-level-ui` | done | 20 total NUnit tests passing (right-drag W/L, presets, invert, reset) |
 | C6 | Annotation tools (Canvas + MVVM) | `c6-annotations` | done | 22 total NUnit tests passing (5 types, RDP freehand, select/move/delete) |
 | C7 | Distance measurement in mm | `c7-measurement` | done | 27 total NUnit tests passing (square, non-square, zero, uncalibrated) |
-| C8 | Export (PNG + JSON) and reload | `c8-export-reload` | in progress | |
-| C9 | Tests and coverage (Coverlet + ReportGenerator) | `c9-coverage` | not started | |
+| C8 | Export (PNG + JSON) and reload | `c8-export-reload` | done | 30 total NUnit tests passing (native PNG + JSON round-trip) |
+| C9 | Tests and coverage (Coverlet + ReportGenerator) | `c9-coverage` | in progress | |
 | C10 + Part 5 | Docs, self-review, CI, HOW-IT-WORKS, RESUME-CHECK | `c10-docs-review` | not started | |
 
 ## Known Issues
