@@ -33,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
     private double _viewportWidth = 800;
     private double _viewportHeight = 600;
     private bool _isPanning;
+    private bool _isWindowLevelDragging;
     private Point2D _lastScreenPoint;
 
     [ObservableProperty]
@@ -98,6 +99,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private ViewerTool _activeTool = ViewerTool.Pan;
 
+    [ObservableProperty]
+    private WindowLevelPreset? _selectedPreset;
+
+    public IReadOnlyList<WindowLevelPreset> Presets { get; } = WindowLevelPresets.CreateDefaults();
+
     public bool IsPanToolActive
     {
         get => ActiveTool == ViewerTool.Pan;
@@ -160,6 +166,7 @@ public sealed partial class MainViewModel : ObservableObject
         WindowCenter = data.DefaultWindowCenter;
         WindowWidth = Math.Max(1.0, data.DefaultWindowWidth);
         InvertDisplay = data.IsMonochrome1;
+        SelectedPreset = null;
         _suppressRender = false;
 
         ImageWidth = data.Columns;
@@ -213,6 +220,31 @@ public sealed partial class MainViewModel : ObservableObject
         FitToWindow();
     }
 
+    [RelayCommand]
+    private void ResetWindowLevel()
+    {
+        if (_imageData is null)
+            return;
+        _suppressRender = true;
+        WindowCenter = _imageData.DefaultWindowCenter;
+        WindowWidth = Math.Max(1.0, _imageData.DefaultWindowWidth);
+        InvertDisplay = _imageData.IsMonochrome1;
+        SelectedPreset = null;
+        _suppressRender = false;
+        RenderPixelsInPlace();
+    }
+
+    partial void OnSelectedPresetChanged(WindowLevelPreset? value)
+    {
+        if (value is null || !HasImage)
+            return;
+        _suppressRender = true;
+        WindowCenter = value.Center;
+        WindowWidth = Math.Max(1.0, value.Width);
+        _suppressRender = false;
+        RenderPixelsInPlace();
+    }
+
     public void HandleMouseWheel(Point2D screenPos, int wheelDelta)
     {
         if (!HasImage || wheelDelta == 0)
@@ -228,7 +260,13 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         _lastScreenPoint = screenPos;
         if (middleButton || (leftButton && ActiveTool == ViewerTool.Pan))
+        {
             _isPanning = true;
+        }
+        else if (rightButton)
+        {
+            _isWindowLevelDragging = true;
+        }
     }
 
     public void HandlePointerMove(Point2D screenPos, bool leftButton, bool middleButton, bool rightButton)
@@ -237,15 +275,33 @@ public sealed partial class MainViewModel : ObservableObject
             return;
 
         UpdateCursorReadout(screenPos);
+        double dx = screenPos.X - _lastScreenPoint.X;
+        double dy = screenPos.Y - _lastScreenPoint.Y;
+
         if (_isPanning && (middleButton || leftButton))
         {
-            _transform.PanBy(screenPos.X - _lastScreenPoint.X, screenPos.Y - _lastScreenPoint.Y);
+            _transform.PanBy(dx, dy);
             _lastScreenPoint = screenPos;
             SyncTransformProperties();
         }
+        else if (_isWindowLevelDragging && rightButton)
+        {
+            double stepScale = Math.Max(1.0, WindowWidth / 250.0);
+            _suppressRender = true;
+            WindowWidth = Math.Max(1.0, Math.Round(WindowWidth + dx * stepScale, 1));
+            WindowCenter = Math.Round(WindowCenter + dy * stepScale, 1);
+            SelectedPreset = null;
+            _suppressRender = false;
+            _lastScreenPoint = screenPos;
+            RenderPixelsInPlace();
+        }
     }
 
-    public void HandlePointerUp() => _isPanning = false;
+    public void HandlePointerUp()
+    {
+        _isPanning = false;
+        _isWindowLevelDragging = false;
+    }
 
     private void SyncTransformProperties()
     {

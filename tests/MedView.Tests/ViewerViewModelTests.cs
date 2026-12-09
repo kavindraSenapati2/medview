@@ -78,4 +78,42 @@ public class ViewerViewModelTests
         Assert.That(dialogs.Warnings, Has.Count.EqualTo(1));
         Assert.That(dialogs.Warnings[0], Does.Contain("not a valid DICOM file"));
     }
+
+    [Test]
+    public async Task RightDragPresetsInvertAndReset_AdjustWindowLevelCleanly()
+    {
+        ushort[] pixels = [24, 1024, 1064, 1424];
+        string path = SyntheticDicomFactory.WriteSyntheticDicom(
+            Path.Combine(_tempDir, "ct_wl.dcm"),
+            2, 2,
+            unsigned16: pixels);
+
+        var vm = new MainViewModel(new DefaultDicomFileService(), new FakeDialogService());
+        await vm.LoadFileAsync(path);
+
+        // Apply Bone preset
+        vm.SelectedPreset = vm.Presets.Single(p => p.Name == "Bone");
+        Assert.That(vm.WindowCenter, Is.EqualTo(400.0));
+        Assert.That(vm.WindowWidth, Is.EqualTo(1800.0));
+
+        // Right-button drag modifies Width (dx) and Center (dy)
+        double oldWidth = vm.WindowWidth;
+        double oldCenter = vm.WindowCenter;
+        vm.HandlePointerDown(new MedView.Core.Geometry.Point2D(100, 100), leftButton: false, middleButton: false, rightButton: true);
+        vm.HandlePointerMove(new MedView.Core.Geometry.Point2D(125, 115), leftButton: false, middleButton: false, rightButton: true);
+        vm.HandlePointerUp();
+
+        Assert.That(vm.WindowWidth, Is.GreaterThan(oldWidth));
+        Assert.That(vm.WindowCenter, Is.GreaterThan(oldCenter));
+
+        // Invert flips pixels and Reset restores default (40 / 400)
+        byte beforeInv = vm.CurrentPixelBuffer[1];
+        vm.InvertDisplay = true;
+        Assert.That(vm.CurrentPixelBuffer[1], Is.EqualTo((byte)(255 - beforeInv)));
+
+        vm.ResetWindowLevelCommand.Execute(null);
+        Assert.That(vm.WindowCenter, Is.EqualTo(40.0));
+        Assert.That(vm.WindowWidth, Is.EqualTo(400.0));
+        Assert.That(vm.InvertDisplay, Is.False);
+    }
 }
