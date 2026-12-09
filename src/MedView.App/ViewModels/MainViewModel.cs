@@ -449,11 +449,12 @@ public sealed partial class MainViewModel : ObservableObject
         return fh;
     }
 
-    private string FormatLineLabel(Point2D start, Point2D end)
-    {
-        double px = Point2D.Distance(start, end);
-        return $"{px:0.0} px";
-    }
+    private string FormatLineLabel(Point2D start, Point2D end) =>
+        DistanceCalculator.MeasureDistance(
+            start,
+            end,
+            _imageData?.RowSpacingMm,
+            _imageData?.ColumnSpacingMm).FormattedLabel;
 
     private void SyncTransformProperties()
     {
