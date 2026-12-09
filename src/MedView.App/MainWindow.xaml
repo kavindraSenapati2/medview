@@ -89,7 +89,39 @@
                     <TextBlock Text="{Binding CursorReadoutText}" FontWeight="SemiBold" Margin="0,0,0,8"/>
 
                     <TextBlock Text="Patient (In-Memory Only)" FontSize="11" Foreground="#9CA3AF"/>
-                    <TextBlock Text="{Binding PatientNoticeText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding PatientNoticeText}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                    <Separator Background="#374151" Margin="0,0,0,12"/>
+                    <TextBlock Text="Window / Level (Right-Drag)" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="Preset" FontSize="11" Foreground="#9CA3AF"/>
+                    <ComboBox ItemsSource="{Binding Presets}" DisplayMemberPath="Name"
+                              SelectedItem="{Binding SelectedPreset}"
+                              IsEnabled="{Binding HasImage}" Margin="0,2,0,10"/>
+
+                    <DockPanel>
+                        <TextBlock Text="Center (Level)" FontSize="11" Foreground="#9CA3AF"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding WindowCenter, StringFormat={}{0:0.#}}"
+                                   FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <Slider Minimum="-1200" Maximum="2500" Value="{Binding WindowCenter}"
+                            IsEnabled="{Binding HasImage}" Margin="0,2,0,8"/>
+
+                    <DockPanel>
+                        <TextBlock Text="Width (Contrast)" FontSize="11" Foreground="#9CA3AF"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding WindowWidth, StringFormat={}{0:0.#}}"
+                                   FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <Slider Minimum="1" Maximum="4000" Value="{Binding WindowWidth}"
+                            IsEnabled="{Binding HasImage}" Margin="0,2,0,10"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <CheckBox Content="Invert" IsChecked="{Binding InvertDisplay}"
+                                  Foreground="#F9FAFB" VerticalAlignment="Center" Margin="0,0,14,0"
+                                  IsEnabled="{Binding HasImage}"/>
+                        <Button Content="Reset W/L" Command="{Binding ResetWindowLevelCommand}"
+                                Padding="12,4" IsEnabled="{Binding HasImage}"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>
