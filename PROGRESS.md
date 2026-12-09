@@ -1,0 +1,29 @@
+# MedView Progress
+
+**Disclaimer:** Learning project, not for diagnosis. Not for clinical use.
+
+## Quick Commands
+
+- **Build solution:** `dotnet build MedView.sln`
+- **Run all tests:** `dotnet test MedView.sln`
+- **Run tests with coverage:** `dotnet test MedView.sln --collect:"XPlat Code Coverage"`
+- **Run the app:** `dotnet run --project src/MedView.App/MedView.App.csproj`
+
+## Milestones
+
+| ID | Milestone | Branch | Status | Notes |
+|---|---|---|---|---|
+| C1 | Setup and DICOM loading (Core) | `c1-setup-dicom` | in progress | |
+| C2 | Window/level engine (Core) | `c2-window-level` | not started | |
+| C3 | WPF viewer shell (WriteableBitmap) | `c3-wpf-viewer` | not started | |
+| C4 | Zoom and pan | `c4-zoom-pan` | not started | |
+| C5 | Window/level controls | `c5-window-level-ui` | not started | |
+| C6 | Annotation tools (Canvas + MVVM) | `c6-annotations` | not started | |
+| C7 | Distance measurement in mm | `c7-measurement` | not started | |
+| C8 | Export (PNG + JSON) and reload | `c8-export-reload` | not started | |
+| C9 | Tests and coverage (Coverlet + ReportGenerator) | `c9-coverage` | not started | |
+| C10 + Part 5 | Docs, self-review, CI, HOW-IT-WORKS, RESUME-CHECK | `c10-docs-review` | not started | |
+
+## Known Issues
+
+- None yet.
