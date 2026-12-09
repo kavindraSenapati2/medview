@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedView.App.Services;
+using MedView.Core.Annotations;
 using MedView.Core.Dicom;
 using MedView.Core.Geometry;
 using MedView.Core.Imaging;
@@ -34,6 +36,11 @@ public sealed partial class MainViewModel : ObservableObject
     private double _viewportHeight = 600;
     private bool _isPanning;
     private bool _isWindowLevelDragging;
+    private bool _isDrawingAnnotation;
+    private bool _isDraggingSelection;
+    private AnnotationBase? _activeAnnotation;
+    private Point2D _drawStartImagePoint;
+    private Point2D _lastImagePoint;
     private Point2D _lastScreenPoint;
 
     [ObservableProperty]
@@ -100,15 +107,22 @@ public sealed partial class MainViewModel : ObservableObject
     private ViewerTool _activeTool = ViewerTool.Pan;
 
     [ObservableProperty]
+    private AnnotationBase? _selectedAnnotation;
+
+    [ObservableProperty]
     private WindowLevelPreset? _selectedPreset;
+
+    public ObservableCollection<AnnotationBase> Annotations { get; } = new();
 
     public IReadOnlyList<WindowLevelPreset> Presets { get; } = WindowLevelPresets.CreateDefaults();
 
-    public bool IsPanToolActive
-    {
-        get => ActiveTool == ViewerTool.Pan;
-        set { if (value) ActiveTool = ViewerTool.Pan; }
-    }
+    public bool IsPanToolActive { get => ActiveTool == ViewerTool.Pan; set { if (value) ActiveTool = ViewerTool.Pan; } }
+    public bool IsSelectToolActive { get => ActiveTool == ViewerTool.Select; set { if (value) ActiveTool = ViewerTool.Select; } }
+    public bool IsRectangleToolActive { get => ActiveTool == ViewerTool.Rectangle; set { if (value) ActiveTool = ViewerTool.Rectangle; } }
+    public bool IsEllipseToolActive { get => ActiveTool == ViewerTool.Ellipse; set { if (value) ActiveTool = ViewerTool.Ellipse; } }
+    public bool IsFreehandToolActive { get => ActiveTool == ViewerTool.Freehand; set { if (value) ActiveTool = ViewerTool.Freehand; } }
+    public bool IsLineToolActive { get => ActiveTool == ViewerTool.Line; set { if (value) ActiveTool = ViewerTool.Line; } }
+    public bool IsTextToolActive { get => ActiveTool == ViewerTool.Text; set { if (value) ActiveTool = ViewerTool.Text; } }
 
     public string DisclaimerText => "Learning project, not for diagnosis";
 
@@ -179,6 +193,8 @@ public sealed partial class MainViewModel : ObservableObject
             : "Uncalibrated (missing)";
         PhotometricText = data.PhotometricInterpretation;
         PatientNoticeText = data.InMemoryPatientDisplay ?? "De-identified / absent";
+        Annotations.Clear();
+        SelectAnnotation(null);
         HasImage = true;
 
         FitToWindow();
@@ -245,6 +261,22 @@ public sealed partial class MainViewModel : ObservableObject
         RenderPixelsInPlace();
     }
 
+    [RelayCommand]
+    private void DeleteSelectedAnnotation()
+    {
+        if (SelectedAnnotation is null)
+            return;
+        Annotations.Remove(SelectedAnnotation);
+        SelectAnnotation(null);
+    }
+
+    [RelayCommand]
+    private void ClearAnnotations()
+    {
+        Annotations.Clear();
+        SelectAnnotation(null);
+    }
+
     public void HandleMouseWheel(Point2D screenPos, int wheelDelta)
     {
         if (!HasImage || wheelDelta == 0)
@@ -259,13 +291,69 @@ public sealed partial class MainViewModel : ObservableObject
         if (!HasImage)
             return;
         _lastScreenPoint = screenPos;
+
         if (middleButton || (leftButton && ActiveTool == ViewerTool.Pan))
         {
             _isPanning = true;
+            return;
         }
-        else if (rightButton)
+
+        if (rightButton)
         {
             _isWindowLevelDragging = true;
+            return;
+        }
+
+        if (!leftButton)
+            return;
+
+        Point2D imgPt = _transform.ScreenToImage(screenPos);
+        _drawStartImagePoint = imgPt;
+        _lastImagePoint = imgPt;
+
+        if (ActiveTool == ViewerTool.Select)
+        {
+            double hitTolerance = Math.Max(4.0, 8.0 / _transform.Scale);
+            AnnotationBase? hit = null;
+            for (int i = Annotations.Count - 1; i >= 0; i--)
+            {
+                if (Annotations[i].HitTest(imgPt, hitTolerance))
+                {
+                    hit = Annotations[i];
+                    break;
+                }
+            }
+            SelectAnnotation(hit);
+            _isDraggingSelection = hit is not null;
+            return;
+        }
+
+        if (ActiveTool == ViewerTool.Text)
+        {
+            string? text = _dialogs.PromptText("Add Text Overlay", "Enter annotation text:");
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                var note = new TextAnnotation { Position = imgPt, Text = text.Trim() };
+                Annotations.Add(note);
+                SelectAnnotation(note);
+            }
+            return;
+        }
+
+        _activeAnnotation = ActiveTool switch
+        {
+            ViewerTool.Rectangle => new RectangleAnnotation { X = imgPt.X, Y = imgPt.Y },
+            ViewerTool.Ellipse => new EllipseAnnotation { X = imgPt.X, Y = imgPt.Y },
+            ViewerTool.Freehand => CreateFreehandStart(imgPt),
+            ViewerTool.Line => new LineMeasurement { Start = imgPt, End = imgPt, Label = FormatLineLabel(imgPt, imgPt) },
+            _ => null,
+        };
+
+        if (_activeAnnotation is not null)
+        {
+            _isDrawingAnnotation = true;
+            Annotations.Add(_activeAnnotation);
+            SelectAnnotation(_activeAnnotation);
         }
     }
 
@@ -275,32 +363,96 @@ public sealed partial class MainViewModel : ObservableObject
             return;
 
         UpdateCursorReadout(screenPos);
-        double dx = screenPos.X - _lastScreenPoint.X;
-        double dy = screenPos.Y - _lastScreenPoint.Y;
+        double dxScreen = screenPos.X - _lastScreenPoint.X;
+        double dyScreen = screenPos.Y - _lastScreenPoint.Y;
 
         if (_isPanning && (middleButton || leftButton))
         {
-            _transform.PanBy(dx, dy);
+            _transform.PanBy(dxScreen, dyScreen);
             _lastScreenPoint = screenPos;
             SyncTransformProperties();
+            return;
         }
-        else if (_isWindowLevelDragging && rightButton)
+
+        if (_isWindowLevelDragging && rightButton)
         {
             double stepScale = Math.Max(1.0, WindowWidth / 250.0);
             _suppressRender = true;
-            WindowWidth = Math.Max(1.0, Math.Round(WindowWidth + dx * stepScale, 1));
-            WindowCenter = Math.Round(WindowCenter + dy * stepScale, 1);
+            WindowWidth = Math.Max(1.0, Math.Round(WindowWidth + dxScreen * stepScale, 1));
+            WindowCenter = Math.Round(WindowCenter + dyScreen * stepScale, 1);
             SelectedPreset = null;
             _suppressRender = false;
             _lastScreenPoint = screenPos;
             RenderPixelsInPlace();
+            return;
+        }
+
+        if (!leftButton)
+            return;
+
+        Point2D imgPt = _transform.ScreenToImage(screenPos);
+        if (_isDraggingSelection && SelectedAnnotation is not null)
+        {
+            SelectedAnnotation.Translate(imgPt.X - _lastImagePoint.X, imgPt.Y - _lastImagePoint.Y);
+            _lastImagePoint = imgPt;
+            return;
+        }
+
+        if (_isDrawingAnnotation && _activeAnnotation is not null)
+        {
+            switch (_activeAnnotation)
+            {
+                case RectangleAnnotation rect:
+                    rect.SetBounds(_drawStartImagePoint, imgPt);
+                    break;
+                case EllipseAnnotation ellipse:
+                    ellipse.SetBounds(_drawStartImagePoint, imgPt);
+                    break;
+                case FreehandAnnotation freehand:
+                    freehand.AddPoint(imgPt);
+                    break;
+                case LineMeasurement line:
+                    line.End = imgPt;
+                    line.Label = FormatLineLabel(line.Start, line.End);
+                    break;
+            }
         }
     }
 
     public void HandlePointerUp()
     {
+        if (_isDrawingAnnotation && _activeAnnotation is FreehandAnnotation freehand)
+        {
+            freehand.Simplify(epsilon: 1.5);
+        }
+
         _isPanning = false;
         _isWindowLevelDragging = false;
+        _isDrawingAnnotation = false;
+        _isDraggingSelection = false;
+        _activeAnnotation = null;
+    }
+
+    private void SelectAnnotation(AnnotationBase? item)
+    {
+        if (SelectedAnnotation is not null)
+            SelectedAnnotation.IsSelected = false;
+        SelectedAnnotation = item;
+        if (item is not null)
+            item.IsSelected = true;
+    }
+
+    private static FreehandAnnotation CreateFreehandStart(Point2D start)
+    {
+        var fh = new FreehandAnnotation();
+        fh.AddPoint(start);
+        return fh;
+    }
+
+    private string FormatLineLabel(Point2D start, Point2D end)
+    {
+        double px = Point2D.Distance(start, end);
+        return $"{px:0.0} px";
     }
 
     private void SyncTransformProperties()
@@ -329,7 +481,16 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnActiveToolChanged(ViewerTool value) => OnPropertyChanged(nameof(IsPanToolActive));
+    partial void OnActiveToolChanged(ViewerTool value)
+    {
+        OnPropertyChanged(nameof(IsPanToolActive));
+        OnPropertyChanged(nameof(IsSelectToolActive));
+        OnPropertyChanged(nameof(IsRectangleToolActive));
+        OnPropertyChanged(nameof(IsEllipseToolActive));
+        OnPropertyChanged(nameof(IsFreehandToolActive));
+        OnPropertyChanged(nameof(IsLineToolActive));
+        OnPropertyChanged(nameof(IsTextToolActive));
+    }
 
     public void RenderPixelsInPlace()
     {
